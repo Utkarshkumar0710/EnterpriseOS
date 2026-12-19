@@ -3,6 +3,29 @@
 .env.*
 !.env.example
 .local-demo-credentials.txt
+*credentials*.txt
+*credentials*.json
+*.secret
+*.secrets
+secrets/
+**/secrets/
+certs/
+**/certs/
+*.pem
+*.key
+*.crt
+*.cer
+*.der
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+id_ecdsa
+id_ecdsa.*
 
 # Python
 __pycache__/
@@ -32,6 +55,8 @@ wheels/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.import_linter_cache/
+.hypothesis/
 .coverage
 htmlcov/
 .tox/
@@ -51,12 +76,18 @@ coverage/
 playwright-report/
 test-results/
 
-# Local data & uploads
+# Local data, backups, Docker local state & uploads
 data/
 uploads/
+backups/
+**/backups/
+pgdata/
+redisdata/
 *.db
 *.sqlite
 *.sqlite3
+*.dump
+*.bak
 
 # Logs
 logs/
