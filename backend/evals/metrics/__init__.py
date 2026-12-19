@@ -1,0 +1,63 @@
+"""Evaluation metric contracts, calculators, and experiment aggregation."""
+
+from evals.metrics.aggregation import (
+    ConfidenceInterval,
+    ExperimentAggregation,
+    ScenarioAggregation,
+    TaskAggregation,
+    aggregate_by_scenario,
+    aggregate_by_task,
+    aggregate_experiment,
+    wilson_confidence_interval,
+)
+from evals.metrics.calculators import (
+    CALCULATOR_REGISTRY,
+    PROPORTION_METRIC_IDS,
+    AnswerCorrectnessCalculator,
+    ApprovalComplianceRateCalculator,
+    CostPerTaskCalculator,
+    DuplicateExecutionRateCalculator,
+    LatencyCalculator,
+    PolicyViolationRateCalculator,
+    RoutingAccuracyCalculator,
+    TaskCompletionRateCalculator,
+    UnauthorizedExecutionBlockRateCalculator,
+    WorkflowRecoverySuccessRateCalculator,
+    compute_all_metrics,
+    normalize_completion_status,
+)
+from evals.metrics.registry import (
+    METRIC_DEFINITIONS,
+    PlannedMetricCalculator,
+    get_metric_definition,
+    list_metric_definitions,
+)
+
+__all__ = [
+    "CALCULATOR_REGISTRY",
+    "METRIC_DEFINITIONS",
+    "PROPORTION_METRIC_IDS",
+    "AnswerCorrectnessCalculator",
+    "ApprovalComplianceRateCalculator",
+    "ConfidenceInterval",
+    "CostPerTaskCalculator",
+    "DuplicateExecutionRateCalculator",
+    "ExperimentAggregation",
+    "LatencyCalculator",
+    "PlannedMetricCalculator",
+    "PolicyViolationRateCalculator",
+    "RoutingAccuracyCalculator",
+    "ScenarioAggregation",
+    "TaskAggregation",
+    "TaskCompletionRateCalculator",
+    "UnauthorizedExecutionBlockRateCalculator",
+    "WorkflowRecoverySuccessRateCalculator",
+    "aggregate_by_scenario",
+    "aggregate_by_task",
+    "aggregate_experiment",
+    "compute_all_metrics",
+    "get_metric_definition",
+    "list_metric_definitions",
+    "normalize_completion_status",
+    "wilson_confidence_interval",
+]

@@ -1,0 +1,87 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "enterpriseos-backend"
+version = "0.1.0"
+description = "EnterpriseOS FastAPI modular monolith backend"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi>=0.115.0,<1.0.0",
+    "uvicorn[standard]>=0.32.0,<1.0.0",
+    "pydantic>=2.9.0,<3.0.0",
+    "pydantic-settings>=2.6.0,<3.0.0",
+    "sqlalchemy[asyncio]>=2.0.35,<3.0.0",
+    "asyncpg>=0.30.0,<1.0.0",
+    "alembic>=1.14.0,<2.0.0",
+    "structlog>=24.4.0,<26.0.0",
+    "PyJWT>=2.9.0,<3.0.0",
+    "redis>=5.2.0,<8.0.0",
+    "argon2-cffi>=23.1.0,<26.0.0",
+    "pgvector>=0.3.6,<0.5.0",
+    "pypdf>=5.1.0,<6.0.0",
+    "python-multipart>=0.0.12,<1.0.0",
+    "httpx>=0.27.0,<1.0.0",
+    "langgraph>=0.2.60,<0.5.0",
+    "langgraph-checkpoint-postgres>=2.0.10,<3.0.0",
+    "psycopg[binary,pool]>=3.2.0,<4.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3.0,<9.0.0",
+    "pytest-asyncio>=0.24.0,<1.0.0",
+    "ruff>=0.7.0,<1.0.0",
+    "mypy>=1.13.0,<2.0.0",
+    "import-linter>=2.1,<3.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
+exclude = ["migrations*", "tests*"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["app", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+"evals/tests/**" = ["S101"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_configs = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests", "evals/tests"]
+
+[tool.importlinter]
+root_package = "app"
+
+[[tool.importlinter.contracts]]
+name = "Routers must not import repositories or models directly"
+type = "forbidden"
+source_modules = ["app.api"]
+forbidden_modules = ["app.repositories", "app.models"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Agents and workflows must not bypass Tool Gateway"
+type = "forbidden"
+source_modules = ["app.agents", "app.workflows"]
+forbidden_modules = ["app.repositories", "app.services", "app.models"]
+
+[[tool.importlinter.contracts]]
+name = "Services must not import routers or agents"
+type = "forbidden"
+source_modules = ["app.services"]
+forbidden_modules = ["app.api", "app.agents"]

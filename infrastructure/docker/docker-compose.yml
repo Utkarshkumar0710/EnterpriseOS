@@ -1,0 +1,83 @@
+# EnterpriseOS — Local Development Infrastructure (Phase 1.2.1)
+# Production deployment will use a separate production Compose configuration in Phase 12.
+
+name: enterpriseos-dev
+
+services:
+  db:
+    image: pgvector/pgvector:0.8.0-pg16
+    container_name: enterpriseos-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB must be set}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER must be set}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - enterpriseos_pgdata:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/01-init-extensions.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    mem_limit: 512m
+    networks:
+      - enterpriseos_net
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: enterpriseos-redis
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - allkeys-lru
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - enterpriseos_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    mem_limit: 256m
+    networks:
+      - enterpriseos_net
+
+  opa:
+    image: openpolicyagent/opa:1.0.0
+    container_name: enterpriseos-opa
+    restart: unless-stopped
+    command:
+      - run
+      - --server
+      - --addr=0.0.0.0:8181
+      - --log-level=info
+      - /policies
+    ports:
+      - "127.0.0.1:${OPA_PORT:-8181}:8181"
+    volumes:
+      - ../opa:/policies:ro
+    mem_limit: 256m
+    networks:
+      - enterpriseos_net
+
+volumes:
+  enterpriseos_pgdata:
+    name: enterpriseos_pgdata
+  enterpriseos_redisdata:
+    name: enterpriseos_redisdata
+
+networks:
+  enterpriseos_net:
+    name: enterpriseos_net
+    driver: bridge

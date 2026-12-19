@@ -1,0 +1,114 @@
+name: EnterpriseOS CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend-checks:
+    name: Backend Lint, Typecheck, Boundaries & Pytest
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.0-pg16@sha256:a132765ec351c65111b5b675928a3a0515a466a40f97277329db8b8209ad8bc9
+        env:
+          POSTGRES_DB: enterpriseos
+          POSTGRES_USER: enterpriseos_app
+          POSTGRES_PASSWORD: ci_local_pg_password_not_real
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U enterpriseos_app -d enterpriseos"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      APP_ENV: test
+      JWT_SECRET_KEY: ci_only_not_real_jwt_secret_key_at_least_32_characters
+      DATABASE_URL: postgresql+asyncpg://enterpriseos_app:ci_local_pg_password_not_real@127.0.0.1:5432/enterpriseos
+      MIGRATION_DATABASE_URL: postgresql+asyncpg://enterpriseos_app:ci_local_pg_password_not_real@127.0.0.1:5432/enterpriseos
+      DB_RUNTIME_PASSWORD: ci_local_runtime_password_not_real
+      REDIS_URL: redis://127.0.0.1:6379/0
+      OPA_URL: http://127.0.0.1:8181
+      PROVISIONING_WORKER_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/pyproject.toml
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+      - name: Run Ruff, Mypy & Import-linter
+        working-directory: backend
+        run: |
+          ruff check .
+          mypy app
+          lint-imports
+      - name: Run Pytest
+        working-directory: backend
+        run: pytest -q
+
+  opa-tests:
+    name: OPA Policy Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run OPA Rego tests
+        run: |
+          docker run --rm \
+            -v "${{ github.workspace }}/infrastructure/opa:/policies:ro" \
+            openpolicyagent/opa:1.0.0@sha256:c0609fecc0924743f8648dc4a035d2f57ca163dc723ed1d13f3197ba5bd122b3 \
+            test /policies -v
+
+  frontend-checks:
+    name: Frontend Lint, Typecheck, Vitest & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build
+
+  compose-validation:
+    name: Docker Compose Configuration Validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate production Compose config
+        env:
+          POSTGRES_DB: ci_db
+          POSTGRES_USER: ci_user
+          CORS_ALLOWED_ORIGINS: '["https://example.invalid"]'
+        run: |
+          docker compose --env-file /dev/null \
+            -f infrastructure/docker/docker-compose.prod.yml \
+            --profile worker --profile ops --profile tls config --quiet

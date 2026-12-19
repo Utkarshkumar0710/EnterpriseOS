@@ -1,0 +1,54 @@
+# Secrets, credentials, and environment files
+.env
+.env.*
+!.env.example
+.local-demo-credentials.txt
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.secret
+
+# Version control & IDE
+.git
+.git/
+.gitignore
+.github/
+.vscode/
+.idea/
+
+# Python environments & caches
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.import_linter_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Runtime data, evaluations, tests, logs, and dumps
+var/
+evals/
+tests/
+logs/
+*.log
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.bak
+
+# Documentation
+*.md
+docs/
