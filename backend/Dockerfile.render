@@ -1,0 +1,73 @@
+# syntax=docker/dockerfile:1.7
+# EnterpriseOS Backend — Render Free-Tier Production Dockerfile
+# Build context must be repository root (.) so both backend/ and infrastructure/opa/ are available.
+
+ARG PYTHON_IMAGE=python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
+ARG OPA_IMAGE=openpolicyagent/opa:1.0.0@sha256:c0609fecc0924743f8648dc4a035d2f57ca163dc723ed1d13f3197ba5bd122b3
+
+FROM ${OPA_IMAGE} AS opa
+
+# -----------------------------------------------------------------------------
+# Stage 1: Dependency builder (Python 3.12)
+# -----------------------------------------------------------------------------
+FROM ${PYTHON_IMAGE} AS builder
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /build
+
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+COPY backend/pyproject.toml ./
+COPY backend/app ./app
+
+RUN pip install --upgrade pip \
+    && pip install --no-cache-dir .
+
+# -----------------------------------------------------------------------------
+# Stage 2: Minimal non-root runtime with loopback-only OPA + FastAPI
+# -----------------------------------------------------------------------------
+FROM ${PYTHON_IMAGE} AS runtime
+
+ARG APP_UID=10001
+ARG APP_GID=10001
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH" \
+    APP_ENV=production \
+    OPA_URL=http://127.0.0.1:8181 \
+    PROVISIONING_WORKER_ENABLED=false \
+    LLM_PROVIDER=mock \
+    EMBEDDING_PROVIDER=local
+
+WORKDIR /app
+
+RUN groupadd --gid "${APP_GID}" enterpriseos \
+    && useradd --uid "${APP_UID}" --gid "${APP_GID}" --home-dir /nonexistent --shell /usr/sbin/nologin --no-create-home enterpriseos \
+    && mkdir -p /app/var/knowledge_storage /app/policies \
+    && chown -R "${APP_UID}:${APP_GID}" /app/var/knowledge_storage
+
+COPY --from=builder --chown=root:root /opt/venv /opt/venv
+COPY --from=opa --chown=root:root /opa /usr/local/bin/opa
+COPY --chown=root:root infrastructure/opa/access.rego /app/policies/access.rego
+COPY --chown=root:root infrastructure/opa/tools.rego /app/policies/tools.rego
+COPY --chown=root:root backend/alembic.ini ./alembic.ini
+COPY --chown=root:root backend/app ./app
+COPY --chown=root:root backend/migrations ./migrations
+COPY --chown=root:root backend/start-render.sh ./start-render.sh
+
+RUN sed -i 's/\r$//' /app/start-render.sh \
+    && chmod 0755 /usr/local/bin/opa /app/start-render.sh \
+    && chmod -R a-w /app/app /app/migrations /app/alembic.ini /app/policies
+
+USER ${APP_UID}:${APP_GID}
+
+EXPOSE 8000
+STOPSIGNAL SIGTERM
+
+CMD ["/app/start-render.sh"]

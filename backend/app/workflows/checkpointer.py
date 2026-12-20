@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from fastapi import FastAPI, Request
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
@@ -19,10 +20,36 @@ logger = logging.getLogger(__name__)
 def to_psycopg_dsn(database_url: str) -> str:
     """Convert SQLAlchemy asyncpg/psycopg DSN into a standard libpq/psycopg3 DSN."""
     if database_url.startswith("postgresql+asyncpg://"):
-        return "postgresql://" + database_url.removeprefix("postgresql+asyncpg://")
-    if database_url.startswith("postgresql+psycopg://"):
-        return "postgresql://" + database_url.removeprefix("postgresql+psycopg://")
-    return database_url
+        normalized = "postgresql://" + database_url.removeprefix("postgresql+asyncpg://")
+    elif database_url.startswith("postgresql+psycopg://"):
+        normalized = "postgresql://" + database_url.removeprefix("postgresql+psycopg://")
+    else:
+        normalized = database_url
+
+    parts = urlsplit(normalized)
+    if not parts.query:
+        return normalized
+
+    params = parse_qsl(parts.query, keep_blank_values=True)
+    has_sslmode = any(k == "sslmode" for k, _ in params)
+    translated: list[tuple[str, str]] = []
+    changed = False
+
+    for key, value in params:
+        if key == "ssl" and value.lower() == "require":
+            changed = True
+            if not has_sslmode:
+                translated.append(("sslmode", "require"))
+                has_sslmode = True
+        else:
+            translated.append((key, value))
+
+    if not changed:
+        return normalized
+
+    return urlunsplit(
+        (parts.scheme, parts.netloc, parts.path, urlencode(translated), parts.fragment)
+    )
 
 
 class CheckpointManager:

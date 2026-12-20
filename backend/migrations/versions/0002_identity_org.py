@@ -521,15 +521,15 @@ def upgrade() -> None:
 
     # 10. Default privileges for future tables & sequences created by migration role
     op.execute(
-        "ALTER DEFAULT PRIVILEGES FOR ROLE enterpriseos_app IN SCHEMA public "
+        "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
         "REVOKE ALL ON TABLES FROM PUBLIC;"
     )
     op.execute(
-        "ALTER DEFAULT PRIVILEGES FOR ROLE enterpriseos_app IN SCHEMA public "
+        "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
         "GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO enterpriseos_runtime;"
     )
     op.execute(
-        "ALTER DEFAULT PRIVILEGES FOR ROLE enterpriseos_app IN SCHEMA public "
+        "ALTER DEFAULT PRIVILEGES IN SCHEMA public "
         "GRANT USAGE, SELECT ON SEQUENCES TO enterpriseos_runtime;"
     )
 
@@ -558,9 +558,9 @@ def downgrade() -> None:
         BEGIN
             IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'enterpriseos_runtime') THEN
                 REVOKE ALL ON SCHEMA public FROM enterpriseos_runtime;
-                ALTER DEFAULT PRIVILEGES FOR ROLE enterpriseos_app IN SCHEMA public
+                ALTER DEFAULT PRIVILEGES IN SCHEMA public
                     REVOKE ALL ON TABLES FROM enterpriseos_runtime;
-                ALTER DEFAULT PRIVILEGES FOR ROLE enterpriseos_app IN SCHEMA public
+                ALTER DEFAULT PRIVILEGES IN SCHEMA public
                     REVOKE ALL ON SEQUENCES FROM enterpriseos_runtime;
             END IF;
         END
