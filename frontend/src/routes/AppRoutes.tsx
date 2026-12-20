@@ -6,6 +6,12 @@ import {
   useNavigate,
 } from "react-router-dom";
 import { AccessDeniedPage } from "@/features/auth/AccessDeniedPage";
+import { AdminAgentsPage } from "@/features/admin/AdminAgentsPage";
+import { AdminAuditLogsPage } from "@/features/admin/AdminAuditLogsPage";
+import { AdminDepartmentsPage } from "@/features/admin/AdminDepartmentsPage";
+import { AdminEmployeesPage } from "@/features/admin/AdminEmployeesPage";
+import { AdminSettingsPage } from "@/features/admin/AdminSettingsPage";
+import { AdminWorkflowsPage } from "@/features/admin/AdminWorkflowsPage";
 import { AccessRequestsPage } from "@/features/approvals/AccessRequestsPage";
 import { AdminAccessPage } from "@/features/approvals/AdminAccessPage";
 import { ManagerApprovalsPage } from "@/features/approvals/ManagerApprovalsPage";
@@ -194,6 +200,24 @@ export function AppRoutes({
                       ) : item.path === "/admin/analytics" &&
                         role === "administrator" ? (
                         <ResearchDashboardPage />
+                      ) : item.path === "/admin/employees" &&
+                        role === "administrator" ? (
+                        <AdminEmployeesPage />
+                      ) : item.path === "/admin/departments" &&
+                        role === "administrator" ? (
+                        <AdminDepartmentsPage />
+                      ) : item.path === "/admin/agents" &&
+                        role === "administrator" ? (
+                        <AdminAgentsPage />
+                      ) : item.path === "/admin/workflows" &&
+                        role === "administrator" ? (
+                        <AdminWorkflowsPage />
+                      ) : item.path === "/admin/audit" &&
+                        role === "administrator" ? (
+                        <AdminAuditLogsPage />
+                      ) : item.path === "/admin/settings" &&
+                        role === "administrator" ? (
+                        <AdminSettingsPage />
                       ) : (
                         <PreviewSubpage
                           title={item.label}

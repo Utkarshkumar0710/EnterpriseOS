@@ -21,6 +21,14 @@
    - `EMBEDDING_PROVIDER=local`
    - `PROVISIONING_WORKER_ENABLED=false`
 
+### Optional Local LLM Inference with Ollama
+To switch from deterministic `MockLLMProvider` to local Ollama inference:
+1. Install Ollama locally and pull a tool-capable model (e.g. `ollama pull llama3.2`).
+2. Set in your session environment (without committing secrets):
+   - `LLM_PROVIDER=ollama`
+   - `LLM_MODEL=llama3.2`
+   - `OLLAMA_BASE_URL=http://127.0.0.1:11434` (or `http://host.docker.internal:11434` from Docker)
+
 ## 3. Start Local Infrastructure
 ```powershell
 docker compose --env-file .env -f infrastructure/docker/docker-compose.yml up -d

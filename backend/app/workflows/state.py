@@ -21,6 +21,7 @@ class AssistantGraphState(TypedDict, total=False):
     workflow_execution_id: str
     actor_snapshot: dict[str, Any]
     user_message: str
+    conversation_history: list[dict[str, str]]
     detected_intent: IntentType
     selected_agent: AgentType | None
     pending_tool_calls: list[dict[str, Any]]

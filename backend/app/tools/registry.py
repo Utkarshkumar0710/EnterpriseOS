@@ -126,3 +126,11 @@ def get_tool_definition(agent_name: str, tool_name: str) -> ToolDefinition:
             f"Agent '{agent.value}' is not permitted to invoke tool '{tool.value}'."
         )
     return tool_def
+
+
+def list_tool_definitions() -> list[ToolDefinition]:
+    """Return all registered tool definitions sorted by agent and tool name."""
+    return sorted(
+        _TOOL_DEFINITIONS.values(),
+        key=lambda item: (item.agent.value, item.name.value),
+    )

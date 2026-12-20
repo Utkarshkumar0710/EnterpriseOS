@@ -6,10 +6,11 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import String, cast, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.ids import uuid7
+from app.models.identity import User
 from app.models.workflows import (
     AccessRequest,
     Conversation,
@@ -343,3 +344,114 @@ class AccessRequestRepository(BaseRepository[AccessRequest]):
         )
         items = list((await self._session.execute(stmt)).scalars().all())
         return items, total
+
+
+class AdminWorkflowQueryRepository:
+    """Admin-scoped read-only queries for workflow and tool execution monitoring."""
+
+    def __init__(self, session: AsyncSession) -> None:
+        self._session = session
+
+    async def list_workflows(
+        self,
+        *,
+        limit: int = 20,
+        offset: int = 0,
+        status: str | None = None,
+        agent: str | None = None,
+        q: str | None = None,
+    ) -> tuple[list[tuple[WorkflowExecution, str | None]], int]:
+        """List workflow executions without exposing user conversation message text."""
+        filters = []
+        if status:
+            filters.append(WorkflowExecution.status == status.strip())
+        if agent:
+            filters.append(WorkflowExecution.selected_agent == agent.strip())
+        if q and q.strip():
+            pattern = f"%{q.strip()}%"
+            filters.append(
+                or_(
+                    cast(WorkflowExecution.id, String).ilike(pattern),
+                    WorkflowExecution.selected_agent.ilike(pattern),
+                    WorkflowExecution.error_code.ilike(pattern),
+                    User.email.ilike(pattern),
+                )
+            )
+
+        count_stmt = (
+            select(func.count(WorkflowExecution.id))
+            .select_from(WorkflowExecution)
+            .outerjoin(User, User.id == WorkflowExecution.actor_user_id)
+        )
+        if filters:
+            count_stmt = count_stmt.where(*filters)
+        total = int((await self._session.execute(count_stmt)).scalar_one())
+
+        stmt = (
+            select(WorkflowExecution, User.email)
+            .outerjoin(User, User.id == WorkflowExecution.actor_user_id)
+            .order_by(WorkflowExecution.started_at.desc(), WorkflowExecution.id.desc())
+            .limit(limit)
+            .offset(offset)
+        )
+        if filters:
+            stmt = stmt.where(*filters)
+        rows = (await self._session.execute(stmt)).all()
+        return [(row[0], row[1]) for row in rows], total
+
+    async def get_workflow_detail(
+        self, workflow_id: uuid.UUID
+    ) -> tuple[WorkflowExecution, str | None, list[ToolExecution]] | None:
+        """Fetch workflow execution metadata and its tool steps (no conversation messages)."""
+        stmt = (
+            select(WorkflowExecution, User.email)
+            .outerjoin(User, User.id == WorkflowExecution.actor_user_id)
+            .where(WorkflowExecution.id == workflow_id)
+        )
+        row = (await self._session.execute(stmt)).first()
+        if row is None:
+            return None
+        tool_stmt = (
+            select(ToolExecution)
+            .where(ToolExecution.workflow_execution_id == workflow_id)
+            .order_by(ToolExecution.created_at.asc(), ToolExecution.id.asc())
+        )
+        tools = list((await self._session.execute(tool_stmt)).scalars().all())
+        return row[0], row[1], tools
+
+    async def get_agent_execution_stats(self) -> dict[str, dict[str, Any]]:
+        """Aggregate measured workflow execution counts and latest timestamp per agent."""
+        stmt = select(
+            WorkflowExecution.selected_agent,
+            WorkflowExecution.status,
+            func.count(WorkflowExecution.id),
+            func.max(WorkflowExecution.started_at),
+        ).group_by(WorkflowExecution.selected_agent, WorkflowExecution.status)
+        rows = (await self._session.execute(stmt)).all()
+        stats: dict[str, dict[str, Any]] = {}
+        for agent_name, wf_status, cnt, last_at in rows:
+            if not agent_name:
+                continue
+            entry = stats.setdefault(
+                agent_name,
+                {
+                    "total_executions": 0,
+                    "completed_count": 0,
+                    "failed_count": 0,
+                    "awaiting_approval_count": 0,
+                    "last_execution_at": None,
+                },
+            )
+            c_int = int(cnt)
+            entry["total_executions"] += c_int
+            if wf_status == "completed":
+                entry["completed_count"] += c_int
+            elif wf_status == "failed":
+                entry["failed_count"] += c_int
+            elif wf_status == "awaiting_approval":
+                entry["awaiting_approval_count"] += c_int
+            if last_at is not None and (
+                entry["last_execution_at"] is None or last_at > entry["last_execution_at"]
+            ):
+                entry["last_execution_at"] = last_at
+        return stats

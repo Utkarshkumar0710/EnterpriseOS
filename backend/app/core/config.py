@@ -81,11 +81,16 @@ class Settings(BaseSettings):
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
     )
     opa_url: str = "http://opa:8181"
-    opa_timeout_ms: int = 500
+    opa_timeout_ms: int = Field(default=500, ge=100, le=10000)
 
     llm_provider: str = "mock"
     llm_model: str = "mock-enterprise-v1"
     llm_api_key: SecretStr | None = None
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    llm_timeout_seconds: float = Field(default=30.0, gt=0.0, le=120.0)
+    llm_max_retries: int = Field(default=2, ge=0, le=5)
+    assistant_context_window_messages: int = Field(default=10, ge=1, le=50)
+    assistant_context_max_chars: int = Field(default=12000, ge=500, le=64000)
 
     workflow_max_steps: int = Field(default=8, ge=1, le=20)
     workflow_node_timeout_seconds: float = Field(default=15.0, gt=0.0)

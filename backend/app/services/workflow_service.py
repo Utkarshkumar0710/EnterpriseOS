@@ -204,11 +204,28 @@ class WorkflowService:
         )
         await self._session.commit()
 
+        prior_messages = await self._conversations.list_messages_for_owner(
+            conv.id,
+            owner_user_id=actor.user_id,
+            limit=self._settings.assistant_context_window_messages + 1,
+        )
+        bounded_history: list[dict[str, str]] = []
+        remaining_chars = self._settings.assistant_context_max_chars
+        for msg in prior_messages or []:
+            if msg.id == user_msg.id or msg.role not in ("user", "assistant"):
+                continue
+            snippet = msg.content.strip()[:2000]
+            if not snippet or len(snippet) > remaining_chars:
+                continue
+            bounded_history.append({"role": msg.role, "content": snippet})
+            remaining_chars -= len(snippet)
+
         initial_state: AssistantGraphState = {
             "conversation_id": str(conv.id),
             "workflow_execution_id": str(workflow.id),
             "actor_snapshot": build_sanitized_actor_snapshot(actor),
             "user_message": payload.message,
+            "conversation_history": bounded_history,
             "pending_tool_calls": [],
             "tool_results": [],
             "citations": [],

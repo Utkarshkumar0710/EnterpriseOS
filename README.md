@@ -63,7 +63,7 @@ Additional editable diagrams (RAG retrieval, HITL approval lifecycle, and trust 
 
 ## Screenshots (Captured from Live Local Demo)
 
-> *All screenshots below were captured from the running application using synthetic `enterpriseos.local` accounts and mock/offline AI providers. A dedicated Audit Log UI page is not yet implemented (`PreviewSubpage`); audit events are persisted in PostgreSQL `audit_logs` and Analytics metrics are shown on `/admin/analytics`.*
+> *All screenshots below were captured from the running application using synthetic `enterpriseos.local` accounts and mock/offline AI providers. All Administrator governance, monitoring, audit, and system settings modules are implemented and verified.*
 
 | Login & Role Separation | Employee Command Center |
 |---|---|
@@ -80,6 +80,18 @@ Additional editable diagrams (RAG retrieval, HITL approval lifecycle, and trust 
 | Manager Approvals | Admin Research Analytics |
 |---|---|
 | ![Manager Approvals](docs/assets/screenshots/08-manager-approvals.png) | ![Research Analytics](docs/assets/screenshots/10-admin-research-analytics.png) |
+
+| Admin Access Management | Admin Agent Monitoring |
+|---|---|
+| ![Admin Access Management](docs/assets/screenshots/11-admin-access-management.png) | ![Admin Agent Monitoring](docs/assets/screenshots/12-admin-agent-monitoring.png) |
+
+| Admin Workflow Monitoring | Admin Audit Logs |
+|---|---|
+| ![Admin Workflow Monitoring](docs/assets/screenshots/13-admin-workflow-monitoring.png) | ![Admin Audit Logs](docs/assets/screenshots/14-admin-audit-logs.png) |
+
+| Admin Dashboard | Admin System Settings |
+|---|---|
+| ![Admin Dashboard](docs/assets/screenshots/09-admin-dashboard.png) | ![Admin System Settings](docs/assets/screenshots/15-admin-system-settings.png) |
 
 ---
 
@@ -117,10 +129,16 @@ EnterpriseOS includes an isolated A/B/C evaluation harness (`backend/evals/`) co
 
 See [`docs/RESEARCH_EVALUATION_REPORT_PHASE_6_7_2.md`](docs/RESEARCH_EVALUATION_REPORT_PHASE_6_7_2.md) for methodology, Wilson 95% confidence intervals, and Holm-Bonferroni McNemar tests.
 
+### Testing Evidence & Repository Status
+- **Backend (`pytest -q`):** `199 passed` (isolated disposable PostgreSQL DBs + live OPA integration tests).
+- **Static & Architecture:** Ruff (`0` issues), Mypy (`0` issues across `119` source files), Import-linter (`3/3` contracts kept), OPA (`21/21` Rego tests).
+- **Frontend:** ESLint (`0` errors), TypeScript (`0` errors), Vitest (`25` files / `99` tests passed), Vite production build (`126` modules).
+- **License:** No open-source license file has been added yet (`All Rights Reserved` by default until owner selects a license).
+
 ---
 
 ## Current Limitations & Future Improvements
 
-- **Offline / Mock Defaults:** Uses `MockLLMProvider`, `DeterministicOfflineEmbedder` (384-dim feature hashing), and `OfflineMockAccessProvisioner` (`is_mock=True`) — **not** real enterprise IAM connectors or cloud LLM APIs.
+- **Offline / Mock Defaults:** Uses `MockLLMProvider` (with optional local `OllamaProvider` via `qwen2.5:0.5b`), `DeterministicOfflineEmbedder` (384-dim feature hashing), and `OfflineMockAccessProvisioner` (`is_mock=True`) — **not** real enterprise IAM connectors or cloud LLM APIs.
 - **Worker & TLS:** `PROVISIONING_WORKER_ENABLED` defaults to `false`; public deployment requires CA-signed TLS certificates (`--profile tls`) and an approved real IAM adapter.
-- **UI Roadmap:** A dedicated Audit Log viewer page and User Management CRUD UI remain planned.
+- **Academic / Portfolio Status:** EnterpriseOS is an academic/portfolio systems engineering project with verified automated tests (`199` backend pytest, `99` frontend Vitest, `21` OPA policy tests) and offline synthetic A/B/C benchmark evaluation, not a live production enterprise deployment.
